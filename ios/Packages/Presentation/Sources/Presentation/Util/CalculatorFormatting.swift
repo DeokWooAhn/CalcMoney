@@ -35,8 +35,11 @@ enum CalculatorFormatting {
     static func attributedExpression(_ expression: String, operatorColor: Color) -> AttributedString {
         var formatted = ""
         var currentNumber = ""
+        var previousChar: Character?
 
         for char in expression {
+            defer { previousChar = char }
+
             if char.isNumber || char == "." {
                 currentNumber.append(char)
             } else {
@@ -44,7 +47,8 @@ enum CalculatorFormatting {
                     formatted += formatNumber(currentNumber)
                     currentNumber = ""
                 }
-                if operators.contains(char) {
+                // 지수 부호(E+17) 앞에는 넣지 않는다. 숫자 가운데서 줄이 바뀐다.
+                if operators.contains(char), !isExponentSign(char, previousChar: previousChar) {
                     formatted.append("\u{200B}")
                 }
                 formatted.append(char)
@@ -67,15 +71,26 @@ enum CalculatorFormatting {
         return attributed
     }
 
-    /// 강조 대상인 이항 연산자인지 판별한다. 단항 마이너스는 제외한다.
+    /// 강조 대상인 이항 연산자인지 판별한다. 단항 마이너스와 지수 부호는 제외한다.
     private static func isBinaryOperator(_ chars: [Character], index: Int) -> Bool {
-        operators.contains(chars[index]) && !isUnaryMinus(chars, index: index)
+        operators.contains(chars[index])
+            && !isUnaryMinus(chars, index: index)
+            && !isExponentSign(chars[index], previousChar: previousVisibleChar(chars, index: index))
+    }
+
+    /// 계산 결과 1.2193263111E+17의 +는 숫자의 일부다(리듀서 `isExponentSign`과 같은 규칙).
+    private static func isExponentSign(_ char: Character, previousChar: Character?) -> Bool {
+        (char == "+" || char == "-") && previousChar == "E"
+    }
+
+    private static func previousVisibleChar(_ chars: [Character], index: Int) -> Character? {
+        chars.prefix(index).last { $0 != "\u{200B}" && $0 != "," }
     }
 
     private static func isUnaryMinus(_ chars: [Character], index: Int) -> Bool {
         guard chars[index] == "-" else { return false }
 
-        let previousChar = chars.prefix(index).last { $0 != "\u{200B}" && $0 != "," }
+        let previousChar = previousVisibleChar(chars, index: index)
 
         return previousChar == nil || previousChar == "(" || operators.contains(previousChar!)
     }

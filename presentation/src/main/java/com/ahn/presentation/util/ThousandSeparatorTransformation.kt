@@ -69,7 +69,7 @@ private fun String.withOperatorColor(operatorColor: Color): AnnotatedString {
 
     return AnnotatedString.Builder(this).apply {
         forEachIndexed { index, char ->
-            if (char.isCalculatorOperator() && !isUnaryMinus(index)) {
+            if (char.isCalculatorOperator() && !isUnaryMinus(index) && !isExponentSign(index)) {
                 addStyle(
                     style = SpanStyle(color = operatorColor),
                     start = index,
@@ -87,6 +87,11 @@ private fun String.isUnaryMinus(index: Int): Boolean {
     return previousChar == null || previousChar == '(' || previousChar.isCalculatorOperator()
 }
 
+// 계산 결과 1.2193263111E+17의 +는 숫자의 일부라 연산자 색을 칠하지 않는다(리듀서 `isExponentSign`과 같은 규칙).
+private fun String.isExponentSign(index: Int): Boolean {
+    return (this[index] == '+' || this[index] == '-') && previousVisibleChar(index) == 'E'
+}
+
 private fun String.previousVisibleChar(index: Int): Char? {
     return take(index)
         .lastOrNull { it != '\u200B' && it != ',' }
@@ -99,7 +104,7 @@ private fun formatWithThousandSeparatorAndBreaks(text: String): String {
     val result = StringBuilder()
     val currentNumber = StringBuilder()
 
-    for (char in text) {
+    for ((index, char) in text.withIndex()) {
         if (char.isDigit() || char == '.') {
             currentNumber.append(char)
         } else {
@@ -110,8 +115,8 @@ private fun formatWithThousandSeparatorAndBreaks(text: String): String {
             }
 
             // 연산자 앞에 Zero-Width Space 추가 (줄바꿈 힌트)
-            // +, -, ×, ÷ 앞에서 줄바꿈 가능하도록
-            if (char.isCalculatorOperator()) {
+            // +, -, ×, ÷ 앞에서 줄바꿈 가능하도록. 지수 부호(E+17) 앞에서는 숫자가 갈리지 않게 넣지 않는다.
+            if (char.isCalculatorOperator() && !text.isExponentSign(index)) {
                 result.append("\u200B") // 줄바꿈 가능 위치 힌트
             }
 

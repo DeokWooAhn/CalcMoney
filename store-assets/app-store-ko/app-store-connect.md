@@ -66,7 +66,7 @@ App Store Connect가 버전 번호를 `1.0`으로 만들어 두는데, 빌드의
 | 지원 URL | https://deokwooahn.github.io/CalcMoney/support.html |
 | 마케팅 URL | https://deokwooahn.github.io/CalcMoney/support.html (언어마다). **비워 두면 AdMob 앱 인증이 실패한다.** AdMob은 App Store 앱의 개발자 웹사이트를 마케팅 URL에서 찾고, 그 호스트 루트의 `app-ads.txt`(https://deokwooahn.github.io/app-ads.txt)를 확인한다. 2026-11-23 1.0.0을 비워 둔 채 출시해 AdMob iOS 앱이 "광고 게재가 제한됨"으로 남았다. 출시된 버전에서는 고칠 수 없어 1.0.1(2026-11-26 출시)에 넣었다. 마케팅 URL이 스토어에 반영된 뒤 AdMob 앱 설정에서 "업데이트 확인"을 누른다(최대 24시간) |
 | 저작권 | `2026 DeokWoo Ahn`. 판매자 이름(비즈니스 화면의 법적 이름)과 맞춘다 |
-| 빌드 | Xcode Archive로 올린 빌드. 수출 규정은 앱 타깃 빌드 설정의 `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`로 미리 답해 두어 빌드마다 묻지 않는다. 빌드 번호(앱 타깃의 `CURRENT_PROJECT_VERSION`)는 iOS 배포 자동화가 없어 올릴 때마다 손으로 1씩 올린다. 이미 올린 번호는 다시 쓸 수 없다 |
+| 빌드 | `ios-v*` 태그를 푸시하면 CI가 올린 빌드(1.0.1까지는 Xcode Archive). 수출 규정은 앱 타깃 빌드 설정의 `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`로 미리 답해 두어 빌드마다 묻지 않는다. 빌드 번호는 `ios-v*` 태그의 CI가 `실행 번호.재시도 번호`로 정한다(1.0.1까지는 손으로 1, 2, 3을 썼다). CI를 못 쓸 때 손으로 Archive한다면 마지막 CI 빌드 번호보다 큰 값을 써야 한다. 이미 올린 번호는 다시 쓸 수 없다 |
 | 버전 출시 | **이 버전을 수동으로 출시**. 첫 출시는 승인 뒤 TestFlight·실기기 확인을 한 번 더 하고 내보낸다 |
 
 ## 6. 앱 심사 정보
@@ -124,10 +124,10 @@ The app is not a financial service. It does not trade, transfer or hold money an
 
 ## 7. 다음 버전 내기
 
-1.0.1(2026-11-24 제출, 2026-11-26 출시)에서 밟은 순서다.
+1.0.1(2026-11-24 제출, 2026-11-26 출시)에서 밟은 순서를 1.0.2부터 바뀐 업로드 방식에 맞춘 것이다.
 
-1. 앱 타깃의 `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`(+1)을 PR로 올린다. 테스트 타깃은 그대로 둔다.
-2. Xcode Archive로 올린다. 로컬 `ios/CalcMoney/Config/AdMob.xcconfig`가 있어야 Release 빌드가 된다.
+1. 출시할 변경을 `master`에 병합하고 `ios-v<버전>` 태그를 푸시한다(예: `ios-v1.0.2`). CI가 smoke를 통과시킨 뒤 Archive해 올린다. 버전과 빌드 번호는 CI가 태그와 실행 번호로 정하니 앱 타깃 값을 PR로 올리지 않는다. 절차와 시크릿은 `docs/continuous-deployment.md`의 "iOS — TestFlight 배포".
+2. App Store Connect에서 처리가 끝난 빌드를 TestFlight로 실기기에 깔아 확인한다.
 3. App Store Connect의 앱 페이지에서 새 iOS 버전을 만든다. 설명·키워드·스크린샷·심사 메모는 이전 버전에서 복사되고, 심사 첨부 파일은 비어 있다.
 4. 언어마다 "이 버전의 새로운 기능"을 쓰고, 빌드를 연결한다. 연령 등급에 새 질문이 생겼으면 이때 답한다.
 5. "심사에 추가"로 제출하고, 승인 메일이 오면 버전 페이지에서 "이 버전 출시"를 누른다(수동 출시).

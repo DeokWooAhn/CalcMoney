@@ -1,0 +1,9 @@
+// CI 수동 서명 설정의 견본. ios-ci.yml의 testflight job이 같은 폴더에 Signing.xcconfig로 만든다.
+//
+// Signing.xcconfig는 git이 무시한다. 로컬에 두면 Xcode Archive도 수동 서명으로 바뀌니 만들지 않는다.
+// Release.xcconfig가 마지막에 읽어 앞의 자동 서명 값을 덮어쓴다.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Distribution
+// App Store 배포 프로파일의 UUID. CI는 시크릿의 프로파일에서 뽑아 넣는다(이름 대신 UUID라 공백 걱정이 없다).
+PROVISIONING_PROFILE_SPECIFIER =

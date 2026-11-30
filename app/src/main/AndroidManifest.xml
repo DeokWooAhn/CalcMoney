@@ -4,6 +4,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- MainActivity를 세로로 고정하면 Play가 세로 화면을 필수 기능으로 보고
+         세로 화면이 없는 기기를 설치 대상에서 뺀다. 그런 기기에도 설치되게 필수가 아니라고 밝힌다 -->
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
+
     <application
         android:name=".CalcMoneyApplication"
         android:allowBackup="true"

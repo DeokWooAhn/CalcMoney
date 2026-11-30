@@ -47,3 +47,5 @@ ios/**/.build/
 AuthKey_*.p8
 # iOS 실제 AdMob ID (저장소가 공개라 커밋하지 않는다. 견본은 AdMob.example.xcconfig)
 /ios/CalcMoney/Config/AdMob.xcconfig
+# iOS CI 수동 서명 설정 (testflight job만 만든다. 견본은 Signing.example.xcconfig)
+/ios/CalcMoney/Config/Signing.xcconfig

@@ -2,4 +2,16 @@
 //
 // 저장소가 공개라 실제 AdMob ID는 커밋하지 않고, git이 무시하는 AdMob.xcconfig에 둔다(AdMob.example.xcconfig 참고).
 // 파일이 없거나 값이 비어 있으면 앱 타깃의 "Check AdMob IDs" 빌드 단계가 Release 빌드를 멈춘다.
+
+// 서명: 로컬 Xcode Archive는 자동 서명을 쓴다.
+// 이 값을 앱 타깃 빌드 설정이 아니라 여기에 두는 이유는 CI가 아래 Signing.xcconfig로 덮어쓰기 위해서다.
+// 타깃 빌드 설정에 있으면 xcconfig보다 우선해서 덮어쓸 수 없고, xcodebuild 인자로 넘기면
+// Firebase 같은 SPM 패키지 타깃까지 번져 "does not support provisioning profiles"로 빌드가 깨진다.
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM = X5TJHL9J9F
+
 #include? "AdMob.xcconfig"
+
+// CI(ios-ci.yml의 testflight job)만 만드는 파일. 배포 인증서와 App Store 프로파일로 수동 서명하게 바꾼다.
+// git이 무시하며 로컬에는 두지 않는다(Signing.example.xcconfig 참고).
+#include? "Signing.xcconfig"

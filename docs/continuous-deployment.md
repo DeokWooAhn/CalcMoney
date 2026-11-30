@@ -5,10 +5,10 @@
 | 워크플로 | 러너 | 실행 범위 |
 | --- | --- | --- |
 | `android-ci.yml` | `ubuntu-latest` | `ios/**` **밖을** 건드린 PR, `master`로의 모든 푸시, `android-v*` 태그 |
-| `ios-ci.yml` | `macos-26` | `ios/**`·`.maestro/**`를 건드린 PR과 `master` 푸시 |
+| `ios-ci.yml` | `macos-26` | `ios/**`·`.maestro/**`를 건드린 PR과 `master` 푸시, `ios-v*` 태그 |
 | `firebase-deploy.yml` | `ubuntu-latest` | `functions/**`, `firebase.json`, `firestore.rules`, `.firebaserc`를 건드린 `master` 푸시 |
 
-릴리스 태그는 플랫폼별로 접두사를 붙입니다. Play 스토어는 `android-v*`, App Store는 `ios-v*`를 예약해 두었습니다. 접두사 없는 `v*` 태그는 더 이상 아무 것도 트리거하지 않으며, `android-v` 도입 이전의 `v1.0.1` 태그는 이력 보존용으로만 남겨 둡니다.
+릴리스 태그는 플랫폼별로 접두사를 붙입니다. Play 스토어는 `android-v*`, App Store(TestFlight)는 `ios-v*`입니다. 접두사 없는 `v*` 태그는 더 이상 아무 것도 트리거하지 않으며, `android-v` 도입 이전의 `v1.0.1` 태그는 이력 보존용으로만 남겨 둡니다.
 
 ## Android — Google Play 내부 테스트 배포
 
@@ -99,7 +99,7 @@ maestro --device <serial> test .maestro --include-tags=release -e APP_ID=com.ahn
 
 `ios/CalcMoney/CalcMoney.xcodeproj`가 **아니라** `ios/CalcMoney.xcworkspace`를 열어야 합니다. 워크스페이스가 앱 프로젝트와 로컬 패키지 3개를 함께 묶습니다. 프로젝트만 열어도 앱 빌드와 실행은 되지만, 패키지 테스트 타깃이 테스트 플랜에서 보이지 않습니다.
 
-`ios-ci.yml`에는 job이 세 개(`lint`, `test`, `e2e_smoke`) 있고 모두 `macos-26`에서 실행됩니다. 모두 시뮬레이터를 대상으로 하므로 시크릿이나 서명이 필요 없습니다.
+`ios-ci.yml`의 검증 job 세 개(`lint`, `test`, `e2e_smoke`)는 모두 `macos-26`에서 실행됩니다. 시뮬레이터를 대상으로 하므로 시크릿이나 서명이 필요 없습니다. 서명이 필요한 `testflight` job은 아래 "iOS — TestFlight 배포"에 있습니다.
 
 ### `lint`
 
@@ -132,11 +132,78 @@ Android `e2e_smoke`와 같은 `.maestro/` smoke Flow를 iPhone 17 Pro 시뮬레�
 
 - Maestro는 Android와 같은 `MAESTRO_VERSION`으로 고정합니다.
 - 첫 Flow에서 Maestro가 시뮬레이터에 XCTest 드라이버를 설치하므로 `MAESTRO_DRIVER_STARTUP_TIMEOUT`을 넉넉히 둡니다.
-- 아직 이 job을 기다리는 배포 job은 없습니다. `ios-v*` 배포 job을 만들면 `needs`에 넣어 Android처럼 릴리스 관문으로 씁니다.
+- `testflight` job이 이 job을 `needs`로 기다립니다. smoke가 실패하면 `ios-v*` 태그의 Archive와 업로드도 멈춥니다(Android `release_bundle`과 같은 관문).
 
 러너는 `macos-latest`가 아니라 `macos-26`으로 고정했습니다. 로컬 패키지가 `swift-tools-version: 6.2`를 선언하고 `.defaultIsolation(MainActor.self)`를 사용하는데, 둘 다 Xcode 26 이상을 요구합니다. `macos-15` 이미지는 Xcode 16.x를 담고 있어서 빌드할 수 없습니다.
 
-iOS 릴리스 파이프라인은 아직 없습니다. 추가할 때는 `ios-v*` 태그를 트리거로 쓰고 App Store Connect 서명 시크릿이 필요합니다.
+## iOS — TestFlight 배포
+
+`ios-v`로 시작하는 태그를 푸시하면 `ios-ci.yml`의 `testflight` job이 서명된 Release를 Archive해 App Store Connect(TestFlight)에 올립니다. `lint`·`test`·`e2e_smoke`가 모두 통과해야 시작합니다.
+
+```bash
+git tag ios-v1.0.2
+git push origin ios-v1.0.2
+```
+
+- **버전**: 태그에서 `ios-v`를 뺀 값이 `MARKETING_VERSION`이 됩니다. 정수를 점으로 이어 세 개까지 씁니다(App Store 규칙).
+- **빌드 번호**: `실행 번호.재시도 번호`(예: `140.1`)가 `CURRENT_PROJECT_VERSION`이 됩니다. 실패한 job을 재실행해도 번호가 겹치지 않습니다. 앱 타깃의 `CURRENT_PROJECT_VERSION`·`MARKETING_VERSION`은 로컬 빌드의 기본값일 뿐이라 릴리스마다 고치지 않습니다(Android `DEFAULT_VERSION_CODE`와 같음).
+- **올린 뒤**: 버전 페이지 만들기, 릴리스 노트, 빌드 선택, 심사 제출, 출시는 App Store Connect에서 손으로 합니다. 순서는 `store-assets/app-store-ko/app-store-connect.md`.
+- **dSYM**: 앱 타깃의 "Crashlytics dSYM Upload" 단계가 Archive 중에 Crashlytics로 올리고, App Store Connect에도 함께 올라갑니다(`uploadSymbols`).
+- **수동 실행**: Actions에서 `release_version`을 넣으면 같은 job이 돕니다. `upload_testflight`를 끄면 Archive와 IPA 내보내기만 하고 올리지 않습니다. 시크릿을 처음 넣었거나 인증서를 바꿨을 때 먼저 이렇게 확인합니다. IPA는 artifact로 남기지 않습니다(공개 저장소).
+
+  ```bash
+  gh workflow run ios-ci.yml --ref master -f release_version=1.0.2 -f upload_testflight=false
+  ```
+
+### 서명 방식
+
+배포 인증서(`.p12`)와 App Store 프로파일을 시크릿으로 받아 수동 서명합니다. fastlane은 쓰지 않습니다.
+
+- 로컬 Xcode Archive는 자동 서명 그대로입니다. 앱 타깃 Release의 `CODE_SIGN_STYLE`·`DEVELOPMENT_TEAM`은 타깃 빌드 설정이 아니라 `ios/CalcMoney/Config/Release.xcconfig`에 있고, CI는 git이 무시하는 `Signing.xcconfig`(견본 `Signing.example.xcconfig`)를 만들어 수동 서명으로 덮어씁니다.
+- 서명 값을 `xcodebuild` 인자로 넘기지 않습니다. Firebase 같은 SPM 패키지 타깃까지 번져 "does not support provisioning profiles"로 빌드가 깨집니다. 같은 이유로 서명 값을 앱 타깃 빌드 설정에 다시 넣지 않습니다. 타깃 설정이 xcconfig보다 우선해 CI가 덮어쓸 수 없게 됩니다.
+- 인증서는 job마다 새로 만드는 임시 키체인에 넣고 job 끝에 지웁니다.
+
+### 시크릿
+
+| 시크릿 | 값 |
+| --- | --- |
+| `IOS_DIST_CERT_P12_BASE64` | Apple Distribution 인증서와 개인 키를 내보낸 `.p12`의 base64 |
+| `IOS_DIST_CERT_PASSWORD` | `.p12`를 내보낼 때 정한 비밀번호 |
+| `IOS_APPSTORE_PROFILE_BASE64` | `com.deokwooahn.calcmoney`의 App Store 배포 프로파일(`.mobileprovision`)의 base64 |
+| `ASC_API_KEY_P8_BASE64` | App Store Connect API 팀 키(`AuthKey_….p8`)의 base64. 업로드할 때만 씁니다 |
+| `ASC_API_KEY_ID` | 그 키의 ID |
+| `ASC_API_ISSUER_ID` | App Store Connect API 페이지의 발급자(Issuer) ID |
+| `IOS_ADMOB_APP_ID` | iOS AdMob 앱 ID. 로컬 `AdMob.xcconfig`의 `GAD_APPLICATION_IDENTIFIER` |
+| `IOS_ADMOB_EXCHANGE_BANNER_ID`, `IOS_ADMOB_FAVORITE_BANNER_ID`, `IOS_ADMOB_SETTINGS_BANNER_ID`, `IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID` | iOS 광고 단위 ID. 로컬 `AdMob.xcconfig`의 같은 이름(`IOS_` 뺀) 값 |
+
+iOS AdMob 앱은 Android와 다른 앱이라 Android의 `ADMOB_*` 시크릿을 같이 쓰지 않습니다. 값이 비었거나 테스트 ID면 앱 타깃의 "Check AdMob IDs" 단계가 Archive를 멈춥니다.
+
+### 처음 한 번 준비
+
+1. **배포 인증서**: Xcode → Settings → Accounts → 팀 → Manage Certificates에서 `+` → Apple Distribution. 목록에서 그 인증서를 오른쪽 클릭 → Export Certificate로 `.p12`를 비밀번호와 함께 저장합니다. Xcode 자동 서명이 만든 "클라우드 관리" 인증서는 개인 키가 Apple 쪽에 있어 내보낼 수 없습니다.
+2. **프로파일**: [Apple Developer → Profiles](https://developer.apple.com/account/resources/profiles/list)에서 `+` → App Store Connect → App ID `com.deokwooahn.calcmoney` → 1의 인증서를 골라 만들고 내려받습니다. App ID에 App Attest가 켜져 있어 프로파일에도 들어갑니다.
+3. **API 키**: App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API → 팀 키에서 만듭니다. 역할은 빌드를 올릴 수 있는 가장 좁은 것(개발자)으로 시작하고, 업로드가 권한 오류로 거부되면 앱 관리자로 올립니다. `.p8`은 한 번만 내려받을 수 있습니다.
+4. **시크릿 등록**: 저장소 루트에서 실행합니다. 비밀번호는 `gh`가 묻는 칸에 직접 입력합니다.
+
+   ```bash
+   base64 -i ~/Downloads/<인증서>.p12 | gh secret set IOS_DIST_CERT_P12_BASE64
+   gh secret set IOS_DIST_CERT_PASSWORD
+   base64 -i ~/Downloads/<프로파일>.mobileprovision | gh secret set IOS_APPSTORE_PROFILE_BASE64
+   base64 -i ~/Downloads/AuthKey_<키 ID>.p8 | gh secret set ASC_API_KEY_P8_BASE64
+   gh secret set ASC_API_KEY_ID --body '<키 ID>'
+   gh secret set ASC_API_ISSUER_ID --body '<발급자 ID>'
+   for name in GAD_APPLICATION_IDENTIFIER ADMOB_EXCHANGE_BANNER_ID ADMOB_FAVORITE_BANNER_ID ADMOB_SETTINGS_BANNER_ID ADMOB_CALCULATOR_INTERSTITIAL_ID; do
+     secret="IOS_$name"; [ "$name" = GAD_APPLICATION_IDENTIFIER ] && secret=IOS_ADMOB_APP_ID
+     sed -n "s/^$name *= *//p" ios/CalcMoney/Config/AdMob.xcconfig | tr -d '[:space:]' | gh secret set "$secret"
+   done
+   ```
+
+   등록한 뒤 내려받은 `.p12`·`.p8`·프로파일은 지웁니다(키체인과 Apple 사이트에 남아 있습니다).
+5. **확인**: 위 수동 실행(`upload_testflight=false`)으로 Archive와 서명을 확인한 뒤 태그를 푸시합니다.
+
+### 갱신
+
+배포 인증서와 프로파일은 1년마다 만료됩니다. 인증서를 새로 만들면 프로파일도 다시 만들어야 하니 `IOS_DIST_CERT_*`와 `IOS_APPSTORE_PROFILE_BASE64`를 함께 바꿉니다. API 키는 만료되지 않지만, 바꾸면 세 `ASC_*` 시크릿을 같이 바꿉니다.
 
 ## Firebase 배포
 

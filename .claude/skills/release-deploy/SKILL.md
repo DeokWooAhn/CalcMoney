@@ -20,6 +20,17 @@ description: 릴리스, 배포, 버전 관리, CI/CD 워크플로, Firebase Func
 - 패키지명은 `com.ahn.calcmoney` 고정 (Play Console 등록명)
 - Firebase App Distribution 배포는 `workflow_dispatch` 수동 트리거 (`distribute_debug` 입력). 이것도 `e2e_smoke` 통과가 조건
 
+## iOS 릴리스 흐름 (TestFlight까지 자동)
+
+1. `master`에 머지
+2. `ios-v*` 태그 push (예: `ios-v1.0.2`)
+3. `.github/workflows/ios-ci.yml`의 `testflight` job이 `lint`·`test`·`e2e_smoke` 통과 후 서명된 Release를 Archive → App Store Connect(TestFlight) 업로드
+4. TestFlight 실기기 확인 → 버전 페이지·릴리스 노트·빌드 선택·심사 제출·출시는 App Store Connect에서 손으로 (`store-assets/app-store-ko/app-store-connect.md`)
+
+- `MARKETING_VERSION = 태그에서 ios-v 제거`, `CURRENT_PROJECT_VERSION = 실행 번호.재시도 번호` — **앱 타깃의 두 값을 릴리스마다 손으로 고치지 말 것**(로컬 기본값일 뿐)
+- 서명은 배포 인증서(.p12)+App Store 프로파일 시크릿으로 수동 서명. 앱 타깃 Release의 서명 설정은 `ios/CalcMoney/Config/Release.xcconfig`에 있고 CI가 `Signing.xcconfig`로 덮어쓴다. **서명 값을 타깃 빌드 설정이나 `xcodebuild` 인자로 넣지 말 것**(이유와 시크릿 목록, 인증서 1년 갱신은 `docs/continuous-deployment.md`의 "iOS — TestFlight 배포")
+- 시크릿을 처음 넣었거나 바꿨으면 수동 실행(`release_version` 입력, `upload_testflight` 끔)으로 Archive만 먼저 확인
+
 ## CI 파이프라인 (PR → master)
 
 `detekt` → baseline 비교(`:app:dependencyGuard`, `:app:manifestShield`) → `test`(+ Kover 리포트) → `lintDebug` → `assembleDebug` → `koverVerifyUnit` 순서. PR 올리기 전 로컬에서 동일하게 검증:
@@ -39,6 +50,7 @@ description: 릴리스, 배포, 버전 관리, CI/CD 워크플로, Firebase Func
 - 키스토어: `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
 - AdMob: `ADMOB_APP_ID`, `ADMOB_EXCHANGE_BANNER_ID`, `ADMOB_FAVORITE_BANNER_ID`, `ADMOB_SETTINGS_BANNER_ID`, `ADMOB_CALCULATOR_INTERSTITIAL_ID`
 - Play 업로드: `PLAY_SERVICE_ACCOUNT_JSON` / Firebase: `FIREBASE_SERVICE_ACCOUNT`
+- iOS: `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_APPSTORE_PROFILE_BASE64`, `ASC_API_KEY_P8_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `IOS_ADMOB_*` 5개(Android `ADMOB_*`와 다른 AdMob 앱)
 
 이 시크릿 검증 로직(`adMobValueStrict` 등)이 `app/build.gradle.kts`·`presentation/build.gradle.kts`에 있어서, 로컬에서 Release/build/bundle 계열 태스크를 돌리면 즉시 `error()`로 실패한다.
 

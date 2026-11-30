@@ -183,7 +183,9 @@ xcodebuild test -workspace CalcMoney.xcworkspace -scheme CalcMoney \
 
 - **Release 빌드에는 저장소 밖의 `ios/CalcMoney/Config/AdMob.xcconfig`가 필요하다.** 실제 AdMob ID(앱 ID와 광고 단위 4개)는 git이 무시하는 이 파일에만 둔다(견본 `AdMob.example.xcconfig`). 앱 타깃 Release 구성의 `Config/Release.xcconfig`가 이 파일을 읽고, 값은 Info.plist를 거쳐 `AdConfig.swift`가 읽는다. 파일이 없거나 테스트 ID면 앱 타깃의 "Check AdMob IDs" 빌드 단계가 Release 빌드를 멈춘다(Android 릴리스 시크릿 검증과 같은 역할).
 - 앱 타깃의 Release 빌드 설정에 `GAD_APPLICATION_IDENTIFIER`를 다시 넣지 않는다. 타깃 설정이 xcconfig 값을 덮어쓴다.
-- 배포 자동화는 없다. CI는 Debug만 빌드한다. Xcode Archive로 올리고, 빌드 번호(앱 타깃의 `CURRENT_PROJECT_VERSION`)는 올릴 때마다 손으로 1씩 올린다. App Store Connect 입력값은 `store-assets/app-store-ko/app-store-connect.md`.
+- `ios-v*` 태그를 푸시하면 CI(`ios-ci.yml`의 `testflight`)가 `lint`·`test`·`e2e_smoke` 통과 뒤 서명된 Release를 Archive해 TestFlight에 올린다. 심사 제출·출시는 App Store Connect에서 손으로 한다. 입력값과 순서는 `store-assets/app-store-ko/app-store-connect.md`.
+- **버전과 빌드 번호를 손으로 고치지 않는다.** 태그의 `ios-v`를 뺀 값이 `MARKETING_VERSION`, `실행 번호.재시도 번호`가 빌드 번호가 된다. 앱 타깃의 두 값은 로컬 기본값이다.
+- **앱 타깃 Release의 서명 설정은 `Config/Release.xcconfig`에 있다.** CI가 git이 무시하는 `Signing.xcconfig`로 수동 서명으로 덮어쓰기 때문이다. 타깃 빌드 설정이나 `xcodebuild` 인자로 서명 값을 넣지 않는다. 시크릿과 인증서 갱신은 `docs/continuous-deployment.md`.
 
 ### Firebase Functions·Firestore
 

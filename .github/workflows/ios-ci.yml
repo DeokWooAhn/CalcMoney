@@ -23,7 +23,21 @@ on:
       - '.github/scripts/maestro-ios-smoke.sh'
       - '.github/scripts/collect_ios_diagnostics.py'
       - '.github/scripts/test_ios_diagnostics.py'
+    # 태그 푸시에는 위 paths 필터가 적용되지 않는다. ios-v1.0.2 태그면 lint·test·e2e_smoke 뒤에 TestFlight로 올린다.
+    tags:
+      - 'ios-v*'
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Archive a signed Release build with this MARKETING_VERSION, e.g. 1.0.2 (leave empty to skip)'
+        required: false
+        type: string
+        default: ''
+      upload_testflight:
+        description: 'Upload the archived build to TestFlight (unchecked: archive and export only)'
+        required: false
+        type: boolean
+        default: false
 
 # Packages/*/Package.swift 가 swift-tools-version 6.2 와 .defaultIsolation(MainActor.self) 를
 # 쓰기 때문에 Xcode 26 이상이 필요하다. macos-15 이미지(Xcode 16.x)에서는 빌드가 깨진다.
@@ -140,7 +154,7 @@ jobs:
           retention-days: 7
 
   # Android `e2e_smoke`와 같은 smoke Flow를 iOS 시뮬레이터에서 돌린다. 네트워크가 필요한 release Flow는 돌리지 않는다.
-  # 아직 iOS 배포 파이프라인이 없어 막는 job은 없다. ios-v* 배포 job을 만들면 이 job을 needs에 넣어 관문으로 쓴다.
+  # testflight job이 이 job을 needs로 기다린다. smoke가 실패하면 ios-v* 태그의 Archive·업로드도 멈춘다.
   e2e_smoke:
     name: Maestro smoke test
     runs-on: macos-26
@@ -237,3 +251,236 @@ jobs:
           if [ -n "${UDID:-}" ]; then
             xcrun simctl shutdown "$UDID" || true
           fi
+
+  # Android release_bundle·google_play_internal과 같은 역할이다. 서명된 Release를 Archive해 TestFlight에 올리는 데까지만 하고,
+  # 버전 페이지·릴리스 노트·심사 제출·출시는 App Store Connect에서 손으로 한다(store-assets/app-store-ko/app-store-connect.md).
+  # 수동 실행에서 upload_testflight를 끄면 Archive와 IPA 내보내기만 해서 서명 설정을 먼저 확인할 수 있다.
+  testflight:
+    name: Archive and upload to TestFlight
+    needs: [lint, test, e2e_smoke]
+    runs-on: macos-26
+    if: ${{ startsWith(github.ref, 'refs/tags/ios-v') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '') }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      BUNDLE_ID: com.deokwooahn.calcmoney
+      TEAM_ID: X5TJHL9J9F
+      # 태그 릴리스는 항상 올리고, 수동 실행은 입력값을 따른다.
+      UPLOAD: ${{ startsWith(github.ref, 'refs/tags/ios-v') || inputs.upload_testflight }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # 20분 넘게 걸리는 Archive 전에 빠진 시크릿을 한 번에 알린다. 값은 출력하지 않는다.
+      - name: Check release secrets
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+          IOS_ADMOB_APP_ID: ${{ secrets.IOS_ADMOB_APP_ID }}
+          IOS_ADMOB_EXCHANGE_BANNER_ID: ${{ secrets.IOS_ADMOB_EXCHANGE_BANNER_ID }}
+          IOS_ADMOB_FAVORITE_BANNER_ID: ${{ secrets.IOS_ADMOB_FAVORITE_BANNER_ID }}
+          IOS_ADMOB_SETTINGS_BANNER_ID: ${{ secrets.IOS_ADMOB_SETTINGS_BANNER_ID }}
+          IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID: ${{ secrets.IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          required="IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD IOS_APPSTORE_PROFILE_BASE64
+            IOS_ADMOB_APP_ID IOS_ADMOB_EXCHANGE_BANNER_ID IOS_ADMOB_FAVORITE_BANNER_ID
+            IOS_ADMOB_SETTINGS_BANNER_ID IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID"
+          # 업로드할 때만 App Store Connect API 키가 필요하다.
+          if [ "$UPLOAD" = "true" ]; then
+            required="$required ASC_API_KEY_P8_BASE64 ASC_API_KEY_ID ASC_API_ISSUER_ID"
+          fi
+          missing=0
+          for name in $required; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "::error::Missing secret $name"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # 태그 릴리스면 태그 이름에서, 수동 실행이면 입력값에서 MARKETING_VERSION을 뽑는다.
+      # 빌드 번호는 실행 번호.재시도 번호다. App Store는 정수 세 개까지의 점 구분 값을 받고, 재실행해도 번호가 겹치지 않는다.
+      - name: Resolve version
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_RELEASE_VERSION"
+          else
+            VERSION="${GITHUB_REF_NAME#ios-v}"
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::MARKETING_VERSION must be up to three dot-separated integers: $VERSION"
+            exit 1
+          fi
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "Version $VERSION ($BUILD_NUMBER)"
+
+      # 로컬에서는 git이 무시하는 AdMob.xcconfig를 손으로 두지만, CI는 시크릿으로 만든다.
+      # 값이 비었거나 테스트 ID면 앱 타깃의 "Check AdMob IDs" 단계가 Archive를 멈춘다.
+      - name: Write AdMob config
+        env:
+          IOS_ADMOB_APP_ID: ${{ secrets.IOS_ADMOB_APP_ID }}
+          IOS_ADMOB_EXCHANGE_BANNER_ID: ${{ secrets.IOS_ADMOB_EXCHANGE_BANNER_ID }}
+          IOS_ADMOB_FAVORITE_BANNER_ID: ${{ secrets.IOS_ADMOB_FAVORITE_BANNER_ID }}
+          IOS_ADMOB_SETTINGS_BANNER_ID: ${{ secrets.IOS_ADMOB_SETTINGS_BANNER_ID }}
+          IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID: ${{ secrets.IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID }}
+        run: |
+          {
+            echo "GAD_APPLICATION_IDENTIFIER = $IOS_ADMOB_APP_ID"
+            echo "ADMOB_EXCHANGE_BANNER_ID = $IOS_ADMOB_EXCHANGE_BANNER_ID"
+            echo "ADMOB_FAVORITE_BANNER_ID = $IOS_ADMOB_FAVORITE_BANNER_ID"
+            echo "ADMOB_SETTINGS_BANNER_ID = $IOS_ADMOB_SETTINGS_BANNER_ID"
+            echo "ADMOB_CALCULATOR_INTERSTITIAL_ID = $IOS_ADMOB_CALCULATOR_INTERSTITIAL_ID"
+          } > CalcMoney/Config/AdMob.xcconfig
+
+      # 배포 인증서는 이 job만 쓰는 임시 키체인에 넣는다. 키체인 비밀번호는 실행마다 새로 만든다.
+      - name: Install distribution certificate
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          P12="$RUNNER_TEMP/distribution.p12"
+          printf '%s' "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$P12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$P12" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          # codesign이 암호 창 없이 개인 키를 쓰게 한다.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$P12"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -q '"Apple Distribution'; then
+            echo "::error::IOS_DIST_CERT_P12_BASE64 has no valid Apple Distribution identity"
+            exit 1
+          fi
+
+      # 프로파일은 이름 대신 UUID로 가리킨다. 이름에 공백이 있어도 xcconfig·ExportOptions에 그대로 쓸 수 있다.
+      # Signing.xcconfig는 앱 타깃 Release 구성(Release.xcconfig)만 읽어서, SPM 패키지 타깃에는 프로파일이 번지지 않는다.
+      - name: Install App Store provisioning profile
+        env:
+          IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+        run: |
+          PROFILE="$RUNNER_TEMP/appstore.mobileprovision"
+          printf '%s' "$IOS_APPSTORE_PROFILE_BASE64" | base64 --decode > "$PROFILE"
+          security cms -D -i "$PROFILE" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID="$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")"
+          APP_IDENTIFIER="$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/profile.plist")"
+          if [ "$APP_IDENTIFIER" != "$TEAM_ID.$BUNDLE_ID" ]; then
+            echo "::error::Provisioning profile is for $APP_IDENTIFIER, expected $TEAM_ID.$BUNDLE_ID"
+            exit 1
+          fi
+          # Xcode 버전에 따라 찾는 폴더가 달라 두 곳에 둔다.
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+                     "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$PROFILE" "$dir/$PROFILE_UUID.mobileprovision"
+          done
+          {
+            echo "CODE_SIGN_STYLE = Manual"
+            echo "CODE_SIGN_IDENTITY = Apple Distribution"
+            echo "PROVISIONING_PROFILE_SPECIFIER = $PROFILE_UUID"
+          } > CalcMoney/Config/Signing.xcconfig
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+
+      # 버전과 빌드 번호는 명령줄로 넘긴다. 패키지 타깃에도 번지지만 앱 번들 외에는 쓰지 않는 값이라 괜찮다.
+      # 서명 설정은 명령줄로 넘기지 않는다(Release.xcconfig 주석 참고).
+      # 앱 타깃의 "Crashlytics dSYM Upload" 단계가 Archive 중에 dSYM을 Crashlytics로 올린다.
+      - name: Archive
+        timeout-minutes: 35
+        run: |
+          xcodebuild archive \
+            -workspace CalcMoney.xcworkspace \
+            -scheme CalcMoney \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/CalcMoney.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Write App Store Connect API key
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_API_KEY_ID.p8"
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      # destination=upload면 내보내면서 바로 App Store Connect에 올린다. 끄면 IPA만 만든다(artifact로 올리지 않는다).
+      # manageAppVersionAndBuildNumber를 끄지 않으면 Xcode가 업로드할 때 빌드 번호를 바꿀 수 있다.
+      - name: Export and upload
+        timeout-minutes: 20
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          OPTIONS="$RUNNER_TEMP/ExportOptions.plist"
+          if [ "$UPLOAD" = "true" ]; then DESTINATION=upload; else DESTINATION=export; fi
+          PB=/usr/libexec/PlistBuddy
+          $PB -c "Add :method string app-store-connect" "$OPTIONS"
+          $PB -c "Add :destination string $DESTINATION" "$OPTIONS"
+          $PB -c "Add :teamID string $TEAM_ID" "$OPTIONS"
+          $PB -c "Add :signingStyle string manual" "$OPTIONS"
+          $PB -c "Add :signingCertificate string Apple Distribution" "$OPTIONS"
+          $PB -c "Add :provisioningProfiles dict" "$OPTIONS"
+          $PB -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_UUID" "$OPTIONS"
+          $PB -c "Add :manageAppVersionAndBuildNumber bool false" "$OPTIONS"
+          $PB -c "Add :uploadSymbols bool true" "$OPTIONS"
+
+          set -- -exportArchive \
+            -archivePath "$RUNNER_TEMP/CalcMoney.xcarchive" \
+            -exportOptionsPlist "$OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export"
+          if [ "$UPLOAD" = "true" ]; then
+            set -- "$@" \
+              -authenticationKeyPath "$ASC_KEY_PATH" \
+              -authenticationKeyID "$ASC_API_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_API_ISSUER_ID"
+          fi
+          xcodebuild "$@"
+
+      - name: Summary
+        run: |
+          if [ "$UPLOAD" = "true" ]; then
+            RESULT="Uploaded to App Store Connect. It appears in TestFlight after processing."
+          else
+            RESULT="Archived and exported only (not uploaded)."
+          fi
+          {
+            echo "### iOS $VERSION ($BUILD_NUMBER)"
+            echo ""
+            echo "$RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 호스트 러너는 실행이 끝나면 지워지지만, 서명 자료는 job 안에서도 바로 지운다.
+      - name: Clean up signing files
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision \
+                "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision \
+                "$RUNNER_TEMP"/AuthKey_*.p8 \
+                "$RUNNER_TEMP/appstore.mobileprovision" "$RUNNER_TEMP/profile.plist" \
+                CalcMoney/Config/Signing.xcconfig CalcMoney/Config/AdMob.xcconfig

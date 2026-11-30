@@ -259,7 +259,8 @@ jobs:
     name: Archive and upload to TestFlight
     needs: [lint, test, e2e_smoke]
     runs-on: macos-26
-    if: ${{ startsWith(github.ref, 'refs/tags/ios-v') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '') }}
+    # 수동 실행은 태그 ref를 골라도 입력값만 따른다(태그 ref로 수동 실행해 upload_testflight를 꺼도 올라가지 않게).
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ios-v')) || (github.event_name == 'workflow_dispatch' && inputs.release_version != '') }}
     timeout-minutes: 60
     defaults:
       run:
@@ -267,8 +268,8 @@ jobs:
     env:
       BUNDLE_ID: com.deokwooahn.calcmoney
       TEAM_ID: X5TJHL9J9F
-      # 태그 릴리스는 항상 올리고, 수동 실행은 입력값을 따른다.
-      UPLOAD: ${{ startsWith(github.ref, 'refs/tags/ios-v') || inputs.upload_testflight }}
+      # 태그 push는 항상 올리고, 수동 실행은 upload_testflight 입력만 따른다.
+      UPLOAD: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ios-v')) || (github.event_name == 'workflow_dispatch' && inputs.upload_testflight) }}
 
     steps:
       - name: Checkout
@@ -321,7 +322,14 @@ jobs:
           else
             VERSION="${GITHUB_REF_NAME#ios-v}"
           fi
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+          # grep은 줄마다 검사해 "1.0.2<줄바꿈>UPLOAD=true"를 통과시키고, 둘째 줄이 GITHUB_ENV에 새 변수로 들어간다.
+          # bash [[ =~ ]]는 문자열 전체를 한 번에 검사한다. 줄바꿈은 따로 한 번 더 거부한다.
+          case "$VERSION" in
+            *$'\n'* | *$'\r'*)
+              echo "::error::MARKETING_VERSION must not contain line breaks"
+              exit 1 ;;
+          esac
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::MARKETING_VERSION must be up to three dot-separated integers: $VERSION"
             exit 1
           fi

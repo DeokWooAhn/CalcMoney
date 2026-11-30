@@ -258,7 +258,10 @@ jobs:
   testflight:
     name: Archive and upload to TestFlight
     needs: [lint, test, e2e_smoke]
-    runs-on: macos-26
+    # 출시 빌드는 로컬에서 1.0.0·1.0.1을 올린 Xcode 27.1(27A9275)로 만든다. macos-26 기본 Xcode 26.6(Swift 6.3.3)은
+    # Release 최적화 중 Presentation의 SideEffectBus deinit에서 컴파일러가 죽는다(2026-11-30 실행 46342203322, Debug는 정상).
+    # xcode-27 이미지에도 기본값이 바뀔 수 있어 DEVELOPER_DIR로 버전을 고정한다.
+    runs-on: xcode-27
     # 수동 실행은 태그 ref를 골라도 입력값만 따른다(태그 ref로 수동 실행해 upload_testflight를 꺼도 올라가지 않게).
     if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ios-v')) || (github.event_name == 'workflow_dispatch' && inputs.release_version != '') }}
     timeout-minutes: 60
@@ -266,6 +269,7 @@ jobs:
       run:
         working-directory: ios
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       BUNDLE_ID: com.deokwooahn.calcmoney
       TEAM_ID: X5TJHL9J9F
       # 태그 push는 항상 올리고, 수동 실행은 upload_testflight 입력만 따른다.

@@ -5,7 +5,7 @@
 | 워크플로 | 러너 | 실행 범위 |
 | --- | --- | --- |
 | `android-ci.yml` | `ubuntu-latest` | `ios/**` **밖을** 건드린 PR, `master`로의 모든 푸시, `android-v*` 태그 |
-| `ios-ci.yml` | `macos-26` | `ios/**`·`.maestro/**`를 건드린 PR과 `master` 푸시, `ios-v*` 태그 |
+| `ios-ci.yml` | `macos-26` (`testflight`만 `xcode-27`) | `ios/**`·`.maestro/**`를 건드린 PR과 `master` 푸시, `ios-v*` 태그 |
 | `firebase-deploy.yml` | `ubuntu-latest` | `functions/**`, `firebase.json`, `firestore.rules`, `.firebaserc`를 건드린 `master` 푸시 |
 
 릴리스 태그는 플랫폼별로 접두사를 붙입니다. Play 스토어는 `android-v*`, App Store(TestFlight)는 `ios-v*`입니다. 접두사 없는 `v*` 태그는 더 이상 아무 것도 트리거하지 않으며, `android-v` 도입 이전의 `v1.0.1` 태그는 이력 보존용으로만 남겨 둡니다.
@@ -148,6 +148,7 @@ git push origin ios-v1.0.2
 - **버전**: 태그에서 `ios-v`를 뺀 값이 `MARKETING_VERSION`이 됩니다. 정수를 점으로 이어 세 개까지 씁니다(App Store 규칙).
 - **빌드 번호**: `실행 번호.재시도 번호`(예: `140.1`)가 `CURRENT_PROJECT_VERSION`이 됩니다. 실패한 job을 재실행해도 번호가 겹치지 않습니다. 앱 타깃의 `CURRENT_PROJECT_VERSION`·`MARKETING_VERSION`은 로컬 빌드의 기본값일 뿐이라 릴리스마다 고치지 않습니다(Android `DEFAULT_VERSION_CODE`와 같음).
 - **올린 뒤**: 버전 페이지 만들기, 릴리스 노트, 빌드 선택, 심사 제출, 출시는 App Store Connect에서 손으로 합니다. 순서는 `store-assets/app-store-ko/app-store-connect.md`.
+- **러너와 Xcode**: 이 job만 `xcode-27` 이미지에서 `DEVELOPER_DIR`로 Xcode 27.1을 고정해 돕니다. 1.0.0·1.0.1을 로컬에서 올린 Xcode와 같은 빌드(27A9275)입니다. `macos-26` 기본 Xcode 26.6(Swift 6.3.3)은 Release 최적화 중 `SideEffectBus` deinit에서 컴파일러가 죽습니다(2026-11-30 확인, Debug 빌드는 정상). 검증 job 세 개는 `macos-26` 그대로라, 테스트와 출시 빌드의 Xcode가 다릅니다. 검증 job도 Xcode 27로 옮기면 이 job과 맞출 수 있습니다.
 - **dSYM**: 앱 타깃의 "Crashlytics dSYM Upload" 단계가 Archive 중에 Crashlytics로 올리고, App Store Connect에도 함께 올라갑니다(`uploadSymbols`).
 - **수동 실행**: Actions에서 `release_version`을 넣으면 같은 job이 돕니다. `upload_testflight`를 끄면 Archive와 IPA 내보내기만 하고 올리지 않습니다. 시크릿을 처음 넣었거나 인증서를 바꿨을 때 먼저 이렇게 확인합니다. IPA는 artifact로 남기지 않습니다(공개 저장소).
 

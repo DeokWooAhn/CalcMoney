@@ -198,7 +198,7 @@ xcodebuild test -workspace CalcMoney.xcworkspace -scheme CalcMoney \
 
 - **`./gradlew build`는 로컬에서 실패한다.** 태스크 이름에 Release/assemble/bundle/build가 들어가면 AdMob·키스토어 시크릿 9개를 강제 검증(`error()`)하기 때문이다. 일반 검증에는 `assembleDebug`, `test`, `detekt`를 쓴다.
 - **Android Studio는 Rabbit 2(2026.2.2) 이상이 필요하다.** AGP 9.5를 여는 첫 버전이다. "Migrate to Gradle Daemon toolchain" 알림은 무시한다. 받아들이면 `gradle/gradle-daemon-jvm.properties`가 생겨 CI의 JDK 17보다 우선한다. 경위는 `docs/agp-9-upgrade-plan.md`.
-- **iOS CI는 `macos-26`에 고정돼 있다.** `swift-tools 6.2` + `.defaultIsolation(MainActor.self)`가 Xcode 26 이상을 요구해 `macos-latest`나 macOS 15 이미지에서는 빌드가 깨진다.
+- **iOS CI는 `macos-26`에 고정돼 있다.** `swift-tools 6.2` + `.defaultIsolation(MainActor.self)`가 Xcode 26 이상을 요구해 `macos-latest`나 macOS 15 이미지에서는 빌드가 깨진다. 예외로 TestFlight job은 `xcode-27` 이미지의 Xcode 27.1을 쓴다. Xcode 26.6 컴파일러가 Release 최적화 중 죽기 때문이다(`docs/continuous-deployment.md`).
 - **iOS는 `CalcMoney.xcworkspace` + `CalcMoney.xctestplan`으로 연다.** `.xcodeproj`만 열면 `Domain`/`Data`/`Presentation` 패키지 테스트가 test plan에서 빠진다.
 - **iOS의 경고→오류 승격은 커맨드라인이 아니라 Xcode 프로젝트 설정에 있다.** `xcodebuild` 인자로 넘기면 Firebase·GoogleMobileAds SPM 의존성 타깃까지 전파돼 컴파일이 깨진다.
 - **로컬에서 Firestore를 읽으려면 App Check 디버그 토큰 등록이 필요하다.** 앱을 처음 디버그로 띄우면 Logcat/Xcode 콘솔에 디버그 토큰이 찍히는데, 이걸 Firebase 콘솔 App Check에 등록한다. 등록 전에는 enforce가 켜진 뒤부터 읽기가 거부된다.

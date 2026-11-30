@@ -52,5 +52,6 @@
 | [china-mainland-not-distributed.md](china-mainland-not-distributed.md) | iOS 앱을 중국 본토 App Store에는 내지 않는다(Google 서비스 차단, ICP·보안 평가) |
 | [exchange-rate-remote-retry-cooldown.md](exchange-rate-remote-retry-cooldown.md) | 환율 캐시가 만료돼도 원격 조회는 5분에 한 번만 다시 시도한다(캐시 없음·수동 새로고침 제외) |
 | [favorite-rates-in-exchange-viewmodel.md](favorite-rates-in-exchange-viewmodel.md) | 즐겨찾기 카드는 ExchangeViewModel이 만들고, 화면이 두 ViewModel을 잇지 않는다(공유 저장소 안은 고르지 않음) |
+| [ios-number-pad-dismiss.md](ios-number-pad-dismiss.md) | iOS 숫자 키패드는 바깥 탭과 스크롤로 내리고, 키보드 위 "완료" 버튼은 두지 않는다(시험해 보고 뺌) |
 | [amount-thousand-separator.md](amount-thousand-separator.md) | 환율·즐겨찾기 금액에는 계산기와 같은 고정 쉼표를 표시에만 넣는다(입력 칸·환율 줄·로케일 형식은 하지 않음) |
 | [eu-trader-status.md](eu-trader-status.md) | 두 스토어 모두 EU 판매자(거래자)로 신고하고, Play 서비스 약관 URL은 비워 둔다 |

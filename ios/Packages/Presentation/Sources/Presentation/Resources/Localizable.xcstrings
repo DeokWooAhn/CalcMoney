@@ -71,6 +71,16 @@
         }
       }
     },
+    "계산 기록 닫기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close calculation history"
+          }
+        }
+      }
+    },
     "계산 기록 삭제": {
       "localizations": {
         "en": {

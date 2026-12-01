@@ -39,6 +39,8 @@ struct ExchangeInputContainer: View {
                     .scaledFont(size: 25, weight: .semibold)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier(amountTestID)
+                    // iPhone 숫자 키패드에는 내리는 키가 없어 바깥 탭으로도 내린다(docs/decisions/ios-number-pad-dismiss.md).
+                    .dismissesKeyboardOnOutsideTap()
                 } else {
                     // 쉼표는 표시에만 넣는다. 상태의 금액은 통화를 바꿀 때 기준 금액으로 그대로 옮겨 숫자로 읽으므로 쉼표가 없어야 한다.
                     Text(CalculatorFormatting.formatWithCommas(amount.isEmpty ? "0" : amount))

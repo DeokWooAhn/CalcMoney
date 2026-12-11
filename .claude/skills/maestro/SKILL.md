@@ -31,6 +31,7 @@ maestro --device <serial> test .maestro -e APP_ID=com.ahn.calcmoney
 maestro --device <udid> test .maestro -e APP_ID=com.deokwooahn.calcmoney
 ```
 
+- **로컬 Maestro는 CI와 같은 버전을 쓴다.** 두 CI의 `e2e_smoke`가 `MAESTRO_VERSION`(현재 2.1.0)으로 고정돼 있다. 버전이 다르면 같은 Flow가 로컬에서만 실패하거나 통과한다(2.12.1에서 iOS `hideKeyboard`가 로컬에서만 실패한 적이 있다). `maestro --version`으로 확인하고, 다르면 `curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.1.0 bash`로 맞춘다. 버전을 올릴 때는 두 workflow의 값과 이 문장을 함께 바꾸고, 두 플랫폼에서 smoke를 돌려 확인한다.
 - iOS 빌드: `ios/`에서 `xcodebuild build -workspace CalcMoney.xcworkspace -scheme CalcMoney -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath <dir>` 후 `xcrun simctl install`.
 - `UI_TESTING` 인자가 광고 동의 창과 광고 로드, 인앱 리뷰 창을 끈다. Android는 디버그 빌드에서만 받는다.
   iOS 개발 빌드는 리뷰를 요청할 때마다 창을 띄우므로, 이 인자 없이 계산을 반복하는 Flow는 리뷰 창에 막힐 수 있다.
@@ -72,7 +73,7 @@ Android는 다음 일반 실행에서 테스트 캐시를 비우고, iOS는 고�
 - 환율 값은 매일 바뀐다. 값이 아니라 형식을 본다.
 - 선택 창 닫기는 Android `back`, iOS `currency.picker.close`다. Android는 검색창에 입력해 키보드가 떠 있으면 첫 `back`이 키보드만 내리니 `hideKeyboard`를 먼저 한다.
 - Android `inputText`는 adb 키 입력이라 기기가 터치 모드를 벗어난다. 그 뒤 시트·대화상자가 닫히면 일부 기기(Galaxy S25)는 뒤 화면의 첫 입력칸에 기본 포커스를 줘(`ViewRootImpl.leaveTouchMode` → `restoreDefaultFocus`) 키보드가 하단 탭을 가린다. 화면 키보드로 치는 사용자에게는 생기지 않는 Flow 전용 현상이라, 탭이 안 보일 때만 `hideKeyboard`를 한 번 더 한다(`release_favorite.yaml` 참고). 에뮬레이터에서는 재현되지 않으니 실기기로 확인한다.
-- iOS도 금액을 입력하고 통화 선택창을 닫으면 입력 포커스가 복원돼 키보드가 다시 뜰 수 있다. CI에서는 `hideKeyboard`가 완료돼도 키보드가 남았으므로, 결과 요소 `exchange.to.amount`에서 아래로 충분히 스와이프해 ScrollView의 대화형 키보드 닫기를 끝낸 뒤 탭으로 이동한다.
+- iOS에서는 `hideKeyboard`를 쓰지 않는다. Maestro 버전에 따라 키보드가 남거나 명령이 실패했다. 대신 입력 칸이 아닌 요소를 탭한다. 앱이 금액 칸 밖의 탭으로 키보드를 내린다(`docs/decisions/ios-number-pad-dismiss.md`). 환율 화면에서는 결과 금액 `exchange.to.amount`(iOS에서는 Text)를 누른다. 금액을 입력하고 통화 선택창을 닫으면 입력 포커스가 복원돼 키보드가 다시 뜰 수 있으니, 창을 닫은 뒤에도 한 번 더 누르고 탭으로 이동한다.
 - iOS의 탭 식별자는 `TabBarAccessibilityIdentifiers`가 `UITabBarItem`과 실제 탭 버튼 양쪽에 붙인다. XCTest는 항목의 식별자를 찾지만 Maestro에는 실제 버튼의 식별자가 필요하다. SwiftUI Label의 식별자도 유지한다. 앱 실행 직후 네 탭을 식별자로 찾고 이동하는 UI 테스트와 Maestro smoke로 이 계약을 확인한다.
 - 통화 목록은 160개 안팎이다. `scrollUntilVisible` 기본 20초로는 뒤쪽 통화에 닿지 못하니, 스크롤하지 말고 `currency.search`에 통화 코드를 입력해 찾는다.
 - 즐겨찾기 화면은 기준 통화와 같은 통화를 카드로 만들지 않는다. 즐겨찾기 Flow에서 그 통화를 기준 통화로 고르지 않는다.

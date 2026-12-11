@@ -29,7 +29,19 @@ env:
     id: exchange.from.amount
 - eraseText
 - inputText: "12"
-- hideKeyboard
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+# iOS 숫자 키패드는 입력 칸 밖을 탭하면 내려간다(docs/decisions/ios-number-pad-dismiss.md).
+# hideKeyboard는 Maestro 버전마다 동작이 달라 쓰지 않는다. 결과 금액은 입력 칸이 아닌 Text다.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: exchange.to.amount
 - assertVisible:
     id: exchange.to.amount
     text: "12,000\\.00"
@@ -51,13 +63,10 @@ env:
     commands:
       - tapOn:
           id: currency.picker.close
-      # hideKeyboard의 짧은 스와이프로는 CI에서 키보드가 남아 탭을 가렸다.
-      # ScrollView의 대화형 키보드 닫기가 끝나도록 결과 요소에서 충분히 쓸어내린다.
-      - swipe:
-          from:
-            id: exchange.to.amount
-          direction: DOWN
-          duration: 1000
+      # 선택 창을 닫으면 금액 칸의 입력 포커스가 돌아와 키보드가 다시 뜰 수 있다. 다시 바깥을 탭해 내린다.
+      # 키보드가 없으면 결과 금액 Text를 누른 것뿐이라 아무 일도 일어나지 않는다.
+      - tapOn:
+          id: exchange.to.amount
 - tapOn:
     id: tab.favorite
 - extendedWaitUntil:

@@ -6,5 +6,10 @@ import Foundation
 /// 받는 사람이 Android를 써도 설치할 수 있게 App Store 링크를 직접 보내지 않는다(`docs/decisions/app-share-link.md`).
 /// `utm_source`는 페이지가 Play 설치 referrer로 넘긴다.
 enum AppShareLink {
-    static let url = URL(string: "https://deokwooahn.github.io/CalcMoney/app/?utm_source=app_share")!
+    static let url: URL = {
+        guard let url = URL(string: "https://deokwooahn.github.io/CalcMoney/app/?utm_source=app_share") else {
+            preconditionFailure("AppShareLink.url 상수가 올바른 URL이 아니다")
+        }
+        return url
+    }()
 }

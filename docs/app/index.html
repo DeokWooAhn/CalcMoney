@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>심플 환율 계산기</title>
+  <meta name="description" content="160여 개 통화를 원화로 바로 환산하는 환율 계산기">
+  <!-- 카카오톡·메시지 앱이 링크 미리보기 카드를 만들 때 읽는다. 이미지는 절대 주소여야 한다. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="심플 환율 계산기">
+  <meta property="og:description" content="160여 개 통화를 원화로 바로 환산해요">
+  <meta property="og:image" content="https://deokwooahn.github.io/CalcMoney/app/icon.png">
+  <meta property="og:url" content="https://deokwooahn.github.io/CalcMoney/app/">
+  <link rel="icon" href="icon.png">
+  <!--
+    앱의 "친구에게 추천하기"가 공유하는 단일 링크다(docs/decisions/app-share-link.md).
+    iPhone·iPad는 App Store, Android는 Play 스토어로 보내고, 기기를 모르거나 이동이 막히면 두 버튼을 보여 준다.
+    방문 기록·측정 스크립트를 넣지 않는다. 넣으면 앱 개인정보 신고 범위가 달라진다.
+  -->
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f7f7f8;
+      --surface: #ffffff;
+      --text: #202124;
+      --muted: #5f6368;
+      --border: #dadce0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #121212;
+        --surface: #1f1f1f;
+        --text: #f1f3f4;
+        --muted: #bdc1c6;
+        --border: #3c4043;
+      }
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--background);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      box-sizing: border-box;
+      width: min(400px, calc(100% - 32px));
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    img {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+    }
+
+    h1 {
+      margin: 16px 0 8px;
+      font-size: 24px;
+    }
+
+    p {
+      margin: 0 0 28px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    a.store {
+      display: block;
+      margin-top: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon.png" alt="">
+    <h1 data-en="Simple Currency Calculator">심플 환율 계산기</h1>
+    <p data-en="Instantly convert 160+ currencies to Korean won">160여 개 통화를 원화로 바로 환산해요</p>
+    <a class="store" id="app-store" href="https://apps.apple.com/app/id6828736184" data-en="Download on the App Store">App Store에서 받기</a>
+    <a class="store" id="google-play" href="https://play.google.com/store/apps/details?id=com.ahn.calcmoney" data-en="Get it on Google Play">Google Play에서 받기</a>
+  </main>
+  <script>
+    (function () {
+      var PACKAGE_NAME = "com.ahn.calcmoney";
+      var APP_STORE_URL = "https://apps.apple.com/app/id6828736184";
+
+      if (!/^ko\b/i.test(navigator.language || "")) {
+        document.documentElement.lang = "en";
+        document.title = "Simple Currency Calculator";
+        document.querySelectorAll("[data-en]").forEach(function (element) {
+          element.textContent = element.getAttribute("data-en");
+        });
+      }
+
+      // 앱이 붙인 utm_source(app_share)를 Play 설치 referrer로 넘겨 공유 유입을 구분한다.
+      // 주소창에서 아무 값이나 넣을 수 있으므로 형식이 맞는 값만 넘긴다.
+      var source = new URLSearchParams(location.search).get("utm_source");
+      var playQuery = "id=" + PACKAGE_NAME;
+      if (source && /^[A-Za-z0-9_-]{1,40}$/.test(source)) {
+        playQuery += "&referrer=" + encodeURIComponent("utm_source=" + source);
+      }
+      var playWebUrl = "https://play.google.com/store/apps/details?" + playQuery;
+      document.getElementById("google-play").href = playWebUrl;
+
+      var userAgent = navigator.userAgent;
+      // iPadOS Safari는 기본으로 Mac처럼 보이는 User-Agent를 보낸다. 터치가 되는 "Mac"은 iPad다.
+      var isIOS = /iPhone|iPad|iPod/.test(userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/.test(userAgent);
+
+      if (isIOS) {
+        location.replace(APP_STORE_URL);
+      } else if (isAndroid) {
+        // https Play 주소는 카카오톡 같은 인앱 브라우저 안에서 웹 페이지로 열린다.
+        // intent 주소는 Play 스토어 앱을 직접 열고, Play 스토어가 없으면 웹 주소로 간다.
+        location.replace(
+          "intent://details?" + playQuery +
+          "#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=" +
+          encodeURIComponent(playWebUrl) + ";end"
+        );
+      }
+    })();
+  </script>
+</body>
+</html>

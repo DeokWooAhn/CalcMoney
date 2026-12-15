@@ -59,7 +59,7 @@ Android는 다음 일반 실행에서 테스트 캐시를 비우고, iOS는 고�
 | 통화 선택 버튼 | `currency.selector` | `CurrencySelector` | `CurrencySelectorView` |
 | 선택 창 검색·행·하트·닫기 | `currency.search`, `currency.row.<코드>`, `favorite.toggle.<코드>`, `currency.picker.close`(iOS만) | `CurrencyPickerSheet` | `CurrencyPickerSheet` |
 | 즐겨찾기 카드 | `favorite.card.<코드>` | `FavoriteScreen` | `FavoriteView` |
-| 친구에게 추천하기 | `setting.share` | `SettingScreen` | `SettingView`(`AppStoreLink.appID`가 없으면 숨김) |
+| 친구에게 추천하기 | `setting.share` | `SettingScreen` | `SettingView` |
 
 - Android는 `MainScreen`에서 `testTagsAsResourceId`를 켠다. 바텀시트·Dialog는 별도 창이라 따로 켠다(`CurrencyPickerSheet` 참고).
 - 계산기 키 id는 양쪽 유닛 테스트(`CalculatorKeyTestTagTest.kt`, `CalculatorKeyTests.swift`)가 고정한다.

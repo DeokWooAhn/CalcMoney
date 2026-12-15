@@ -54,4 +54,5 @@
 | [favorite-rates-in-exchange-viewmodel.md](favorite-rates-in-exchange-viewmodel.md) | 즐겨찾기 카드는 ExchangeViewModel이 만들고, 화면이 두 ViewModel을 잇지 않는다(공유 저장소 안은 고르지 않음) |
 | [ios-number-pad-dismiss.md](ios-number-pad-dismiss.md) | iOS 숫자 키패드는 바깥 탭과 스크롤로 내리고, 키보드 위 "완료" 버튼은 두지 않는다(시험해 보고 뺌) |
 | [amount-thousand-separator.md](amount-thousand-separator.md) | 환율·즐겨찾기 금액에는 계산기와 같은 고정 쉼표를 표시에만 넣는다(입력 칸·환율 줄·로케일 형식은 하지 않음) |
+| [app-share-link.md](app-share-link.md) | 친구에게 추천하기는 기기별로 스토어를 고르는 GitHub Pages 안내 페이지 하나를 공유한다(스토어 링크 직접 공유·Dynamic Links·외부 서비스는 쓰지 않음) |
 | [eu-trader-status.md](eu-trader-status.md) | 두 스토어 모두 EU 판매자(거래자)로 신고하고, Play 서비스 약관 URL은 비워 둔다 |

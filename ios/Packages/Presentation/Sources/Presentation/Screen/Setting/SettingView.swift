@@ -58,9 +58,7 @@ struct SettingView: View {
                 }
 
                 SettingSection(title: L("앱 정보")) {
-                    if let recommendURL = AppStoreLink.recommendURL {
-                        SettingShareCard(url: recommendURL)
-                    }
+                    SettingShareCard(url: AppShareLink.url)
 
                     SettingInfoCard(title: L("버전"), value: appVersion)
                 }
